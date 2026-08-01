@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Privacy - Bug Repro Pack</title>
+    <style>
+      body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f7f8fb; color: #16202a; }
+      header { border-bottom: 1px solid #dfe5ec; background: #ffffff; }
+      nav, main { max-width: 920px; margin: 0 auto; padding: 18px 20px; }
+      nav { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+      nav strong { margin-right: auto; }
+      a { color: #075985; }
+      main { padding-top: 34px; padding-bottom: 48px; }
+      h1 { margin: 0 0 10px; font-size: 32px; }
+      h2 { margin-top: 26px; font-size: 19px; }
+      p, li { line-height: 1.65; }
+      code { background: #eef3f8; padding: 2px 5px; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong>Bug Repro Pack</strong>
+        <a href="/">Home</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/support">Support</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Privacy</h1>
+      <p>Bug Repro Pack is a read-only MCP app for preparing structured bug reproduction information from text supplied by the user.</p>
+
+      <h2>Data collected</h2>
+      <p>The app receives the <code>report_text</code> submitted to its tools. That text may include bug descriptions, environment details, reproduction steps, expected results, actual results, logs, and attachment references supplied by the user.</p>
+
+      <h2>How input is used</h2>
+      <p>Input is used only to extract explicit bug facts, check reproduction completeness, or build a structured bug reproduction package.</p>
+
+      <h2>How output is generated</h2>
+      <p>Output is generated through deterministic local parsing and validation rules. The app does not infer root causes or invent missing facts.</p>
+
+      <h2>Retention</h2>
+      <p>The app does not provide user accounts or a database-backed storage feature. Request handling is limited to producing the response for the current call.</p>
+
+      <h2>External sharing</h2>
+      <p>The app does not submit reports to external services and does not share input with ticketing, repository, messaging, or deployment systems.</p>
+
+      <h2>External API policy</h2>
+      <p>The app does not call external APIs to verify bugs, diagnose systems, create tickets, or modify records.</p>
+
+      <h2>Account / login policy</h2>
+      <p>No login, OAuth flow, or account connection is required or supported.</p>
+
+      <h2>User controls</h2>
+      <p>Users control what text they provide. Do not include secrets, credentials, or private data that is not needed for a bug report.</p>
+
+      <h2>Read-only boundary</h2>
+      <p>Bug Repro Pack is read-only. It does not perform destructive actions, external writes, code changes, or deployments.</p>
+
+      <h2>Contact</h2>
+      <p><a href="mailto:sidcraigau@gmail.com">sidcraigau@gmail.com</a></p>
+
+      <h2>Last updated</h2>
+      <p>2026-08-02</p>
+    </main>
+  </body>
+</html>

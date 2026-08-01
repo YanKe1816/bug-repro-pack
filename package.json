@@ -1,0 +1,19 @@
+{
+  "name": "bug-repro-pack",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:mcp:local": "tsx tests/mcp-local.test.ts",
+    "test:mcp:production": "tsx tests/mcp-production.test.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260801.1",
+    "@types/node": "^24.1.0",
+    "esbuild": "^0.25.8",
+    "typescript": "^7.0.2",
+    "tsx": "^4.23.1",
+    "wrangler": "^4.118.0"
+  }
+}
