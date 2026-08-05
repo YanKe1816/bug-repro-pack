@@ -470,6 +470,7 @@ await test("business quality natural prose preserves steps expected actual logs 
   const result = await callTool("extract_bug_facts", { report_text: businessQualityCase });
   assertMatchesOutputSchema("extract_bug_facts", result);
   assert.equal(result.status, "success");
+  assert.equal(result.facts.summary, "I opened the orders page, selected an order, and clicked Download invoice.");
   assert.deepEqual(result.facts.reproduction_steps, [
     "Opened the orders page.",
     "Selected an order.",
@@ -480,6 +481,7 @@ await test("business quality natural prose preserves steps expected actual logs 
   assert.deepEqual(result.facts.logs, ["The console shows \"DownloadError: invoice unavailable\"."]);
   assert.equal(result.facts.frequency, "I tried it three times today.");
   assert.equal(JSON.stringify(result.facts).includes("Only output"), false);
+  assert.equal(JSON.stringify(result.facts).includes("Prepare a developer-ready"), false);
 
   const pack = await callTool("build_bug_pack", { report_text: businessQualityCase });
   assertMatchesOutputSchema("build_bug_pack", pack);

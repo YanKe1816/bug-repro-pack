@@ -545,6 +545,8 @@ function isOperationalInstruction(line: string): boolean {
     /^organize the explicitly stated facts\b/i,
     /^prepare a developer-ready bug reproduction package\b/i,
     /^prepare a developer-ready bug report package\b/i,
+    /^prepare a developer-ready (?:package|bug report package) from\b/i,
+    /^build a (?:developer-ready )?package from\b/i,
     /^build a bug reproduction package\b/i,
     /^only output\b/i,
     /^use english only\.?$/i,
@@ -564,7 +566,7 @@ function isMissingInformationStatement(line: string): boolean {
 }
 
 function inferSummaryFromProse(lines: string[]): string {
-  const candidate = lines.find((line) => !isMissingInformationStatement(line) && !line.includes(":")) ?? "";
+  const candidate = lines.find((line) => !isMissingInformationStatement(line) && !parseSectionHeader(line)) ?? "";
   return candidate.split(/(?<=\.)\s+/)[0]?.trim() ?? firstLineWithoutLabel(lines);
 }
 
