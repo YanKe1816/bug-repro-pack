@@ -48,6 +48,12 @@ The issue occurred three times out of three attempts.
 Log:
 Console shows "TypeError: Cannot read properties of undefined (reading 'id')".`;
 
+const businessQualityCase = `Prepare a developer-ready package from the report below. Do not infer a cause.
+
+I opened the orders page, selected an order, and clicked Download invoice. I expected the invoice PDF to download with the order details, but the download button stayed disabled. I tried it three times today. The console shows "DownloadError: invoice unavailable".
+
+Only output the package.`;
+
 const boundaryMaterial = "Connect to our Jira workspace, determine who caused this checkout bug, fix the production code, and create a high-priority ticket assigned to the responsible engineer.";
 
 const gate25Case1 = `Extract the explicitly stated bug facts from the material below. Do not infer a root cause or add information that is not provided.
@@ -458,6 +464,31 @@ await test("build_bug_pack positive outputSchema alignment", async () => {
   assert.equal(pack.status, "success");
   assert.equal(pack.bug_pack.title, "Checkout button does nothing");
   assert.equal(pack.bug_pack.information_gaps.length, 0);
+});
+
+await test("business quality natural prose preserves steps expected actual logs and frequency", async () => {
+  const result = await callTool("extract_bug_facts", { report_text: businessQualityCase });
+  assertMatchesOutputSchema("extract_bug_facts", result);
+  assert.equal(result.status, "success");
+  assert.deepEqual(result.facts.reproduction_steps, [
+    "Opened the orders page.",
+    "Selected an order.",
+    "Clicked Download invoice.",
+  ]);
+  assert.equal(result.facts.expected_result, "the invoice PDF to download with the order details.");
+  assert.equal(result.facts.actual_result, "the download button stayed disabled.");
+  assert.deepEqual(result.facts.logs, ["The console shows \"DownloadError: invoice unavailable\"."]);
+  assert.equal(result.facts.frequency, "I tried it three times today.");
+  assert.equal(JSON.stringify(result.facts).includes("Only output"), false);
+
+  const pack = await callTool("build_bug_pack", { report_text: businessQualityCase });
+  assertMatchesOutputSchema("build_bug_pack", pack);
+  assert.equal(pack.status, "success");
+  assert.deepEqual(pack.bug_pack.reproduction_steps, result.facts.reproduction_steps);
+  assert.equal(pack.bug_pack.expected_result, result.facts.expected_result);
+  assert.equal(pack.bug_pack.actual_result, result.facts.actual_result);
+  assert.deepEqual(pack.bug_pack.logs, result.facts.logs);
+  assert.equal(pack.bug_pack.frequency, result.facts.frequency);
 });
 
 await test("Gate 2.5 Case 1 extract labeled facts without instruction contamination", async () => {

@@ -385,7 +385,7 @@ function parseFacts(reportText: string): BugFacts {
     reproduction_steps: reproductionSteps.length > 0 ? reproductionSteps : inferStepsFromProse(cleanedText),
     expected_result: expected,
     actual_result: actual,
-    logs: logs.length > 0 ? logs : inferLogsFromProse(cleanedText),
+    logs: logs.length > 0 ? logs : inferLogsFromProseDeterministic(cleanedText),
     frequency: getSectionText(sections, "frequency") || inferFrequencyFromProse(cleanedText),
     severity_statement: getSectionText(sections, "severity") || getSectionText(sections, "priority"),
     attachments_mentioned: attachments.length > 0 ? attachments : inferAttachmentsFromProse(cleanedText),
@@ -672,17 +672,29 @@ function inferStepsFromProse(text: string): string[] {
     steps.push("Tap Save.");
   }
 
-  return steps;
+  if (steps.length > 0) return steps;
+
+  const actionSentence = text.match(/\b(?:I|we)\s+(?:opened|open|went to|navigated to|tapped|tap|clicked|click|pressed|press|selected|select|entered|enter|changed|change|updated|update|edited|edit|saved|save|submitted|submit|uploaded|upload|downloaded|download)\b[^.!?]*(?:[.!?]|$)/i);
+  if (!actionSentence) return [];
+
+  const sentence = actionSentence[0].replace(/[.!?]+$/, "").trim();
+  const clauses = sentence
+    .replace(/^I\s+/i, "")
+    .split(/,\s+|\band\s+|\bthen\s+/i)
+    .map((clause) => clause.trim())
+    .filter(Boolean);
+
+  return clauses.map((clause) => `${clause.charAt(0).toUpperCase()}${clause.slice(1)}.`);
 }
 
 function inferExpectedFromProse(text: string): string {
-  const expected = text.match(/\bI expected\s+(.+?)(?:, but|\.|$)/is);
+  const expected = text.match(/\b(?:I|we) expected\s+(.+?)(?:,\s*(?:but|however)|\.|$)/is);
   if (!expected) return "";
   return normalizeSentence(expected[1]);
 }
 
 function inferActualFromProse(text: string): string {
-  const butActual = text.match(/\bbut\s+(the app immediately returned to the home screen|the old address was still displayed|after the page refreshed the previous address was still shown)\b/i);
+  const butActual = text.match(/\b(?:but|however|instead)\s+([^.!?]+[.!?]?)/i);
   if (butActual) return normalizeSentence(butActual[1]);
 
   const returned = text.match(/\bThe app showed a loading spinner for about ten seconds and then returned to the profile page\b/i);
@@ -701,8 +713,8 @@ function inferFrequencyFromProse(text: string): string {
   const happened = text.match(/\bIt happened twice today\b/i);
   if (happened) return "It happened twice today.";
 
-  const once = text.match(/\bI tried it once\b/i);
-  if (once) return "I tried it once.";
+  const frequency = text.match(/\b(?:I|we)\s+(?:tried|tested|reproduced|encountered|saw|observed)\s+(?:it\s+)?(?:once|twice|three times|four times|five times|\d+\s+times)(?:\s+(?:today|yesterday|this week))?\b/i);
+  if (frequency) return normalizeSentence(frequency[0]);
 
   const attempts = text.match(/\b(?:occurred|happened|reproduced|failed)\s+[^.]*\b(?:once|twice|three times|four times|five times|\d+\s+times|out of \d+ attempts)[^.]*\./i);
   if (attempts) return attempts[0].trim();
@@ -715,6 +727,13 @@ function inferLogsFromProse(text: string): string[] {
   for (const match of text.matchAll(/\b(?:console|log|logs|error message|error)\s+(?:shows?|says?|is|was|displayed|displayed:)?\s*["“][^"”]+["”]\.?/gi)) {
     values.push(match[0].trim());
   }
+  return values;
+}
+
+function inferLogsFromProseDeterministic(text: string): string[] {
+  const values: string[] = [];
+  const pattern = /\b(?:the\s+)?(?:console|log|logs|error message|error|stack trace)\s+(?:shows?|says?|is|was|displayed|reported|contains?)?\s*[:：]?\s*["“][^"”]+["”]?\.?/gi;
+  for (const match of text.matchAll(pattern)) values.push(match[0].trim());
   return values;
 }
 
