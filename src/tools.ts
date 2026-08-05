@@ -370,23 +370,25 @@ function parseFacts(reportText: string): BugFacts {
     inferSummaryFromProse(lines);
 
   const expected = getSectionText(sections, "expected result") ||
-    getSectionText(sections, "expected") ||
     inferExpectedFromProse(cleanedText);
   const actual = getSectionText(sections, "actual result") ||
-    getSectionText(sections, "actual") ||
     inferActualFromProse(cleanedText);
+  const environment = splitList(getSectionText(sections, "environment"));
+  const reproductionSteps = extractSteps(getSectionText(sections, "steps"));
+  const logs = splitList(getSectionText(sections, "log"));
+  const attachments = splitList(getSectionText(sections, "attachment"));
 
   return {
     summary,
-    environment: uniqueItems(splitList(getSectionText(sections, "environment")).concat(inferEnvironmentFromProse(cleanedText))),
+    environment: environment.length > 0 ? environment : inferEnvironmentFromProse(cleanedText),
     preconditions: uniqueItems(splitList(getSectionText(sections, "precondition") || getSectionText(sections, "preconditions"))),
-    reproduction_steps: uniqueItems(extractSteps(getSectionText(sections, "steps to reproduce") || getSectionText(sections, "steps")).concat(inferStepsFromProse(cleanedText))),
+    reproduction_steps: reproductionSteps.length > 0 ? reproductionSteps : inferStepsFromProse(cleanedText),
     expected_result: expected,
     actual_result: actual,
-    logs: uniqueItems(splitList(getSectionText(sections, "log") || getSectionText(sections, "logs") || getSectionText(sections, "error message") || getSectionText(sections, "error"))),
+    logs: logs.length > 0 ? logs : inferLogsFromProse(cleanedText),
     frequency: getSectionText(sections, "frequency") || inferFrequencyFromProse(cleanedText),
     severity_statement: getSectionText(sections, "severity") || getSectionText(sections, "priority"),
-    attachments_mentioned: uniqueItems(splitList(getSectionText(sections, "attachments") || getSectionText(sections, "attachment")).concat(inferAttachmentsFromProse(cleanedText))),
+    attachments_mentioned: attachments.length > 0 ? attachments : inferAttachmentsFromProse(cleanedText),
   };
 }
 
@@ -398,11 +400,11 @@ function splitSections(reportText: string): Map<string, string> {
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
-    const match = line.match(/^([A-Za-z][A-Za-z /_-]{0,40}):\s*(.*)$/);
-    if (match) {
+    const header = parseSectionHeader(line);
+    if (header) {
       if (currentKey) sections.set(currentKey, currentValue.join("\n").trim());
-      currentKey = normalizeKey(match[1]);
-      currentValue = match[2] ? [match[2].trim()] : [];
+      currentKey = header.key;
+      currentValue = header.value ? [header.value] : [];
     } else if (currentKey && line.length > 0 && !isMissingInformationStatement(line)) {
       currentValue.push(line);
     }
@@ -412,12 +414,94 @@ function splitSections(reportText: string): Map<string, string> {
   return sections;
 }
 
-function normalizeKey(key: string): string {
-  return key.toLowerCase().replace(/\s+/g, " ").trim();
+function parseSectionHeader(line: string): { key: string; value: string } | null {
+  const normalizedLine = line
+    .replace(/^#{1,6}\s*/, "")
+    .replace(/^\s*[-*+]\s+/, "")
+    .replace(/^\s*>\s*/, "")
+    .trim();
+  const match = normalizedLine.match(/^(.{1,60}?):\s*(.*)$/);
+  if (!match) return null;
+
+  const key = canonicalSectionKey(match[1]);
+  if (!key) return null;
+
+  const value = match[2].trim().replace(/^[*_`]+|[*_`]+$/g, "").trim();
+  return { key, value };
 }
 
 function getSectionText(sections: Map<string, string>, key: string): string {
   return sections.get(key) ?? "";
+}
+
+function canonicalSectionKey(key: string): string {
+  const normalized = key
+    .toLowerCase()
+    .replace(/[*_`]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const aliases: Record<string, string> = {
+    bug: "bug",
+    issue: "bug",
+    title: "title",
+    summary: "summary",
+    environment: "environment",
+    environments: "environment",
+    env: "environment",
+    device: "environment",
+    platform: "environment",
+    system: "environment",
+    "device os": "environment",
+    "device and os": "environment",
+    precondition: "precondition",
+    preconditions: "precondition",
+    prerequisite: "precondition",
+    prerequisites: "precondition",
+    setup: "precondition",
+    steps: "steps",
+    step: "steps",
+    "steps to reproduce": "steps",
+    "reproduction steps": "steps",
+    "repro steps": "steps",
+    "reproduce steps": "steps",
+    "how to reproduce": "steps",
+    expected: "expected result",
+    "expected result": "expected result",
+    "expected behavior": "expected result",
+    "expected behaviour": "expected result",
+    actual: "actual result",
+    "actual result": "actual result",
+    "actual behavior": "actual result",
+    "actual behaviour": "actual result",
+    observed: "actual result",
+    "observed result": "actual result",
+    "observed behavior": "actual result",
+    log: "log",
+    logs: "log",
+    console: "log",
+    "console log": "log",
+    "console logs": "log",
+    error: "log",
+    errors: "log",
+    "error message": "log",
+    "error messages": "log",
+    "stack trace": "log",
+    frequency: "frequency",
+    "how often": "frequency",
+    occurrence: "frequency",
+    occurrences: "frequency",
+    reproducibility: "frequency",
+    severity: "severity",
+    priority: "priority",
+    attachment: "attachment",
+    attachments: "attachment",
+    evidence: "attachment",
+  };
+
+  return aliases[normalized] ?? "";
 }
 
 function splitList(text: string): string[] {
@@ -564,7 +648,16 @@ function inferEnvironmentFromProse(text: string): string[] {
   for (const match of text.matchAll(/\b(Samsung Galaxy S\d+)\b/gi)) {
     values.add(match[1]);
   }
-  return [...values];
+  for (const match of text.matchAll(/\b(Windows\s+\d+|macOS\s+\d+(?:\.\d+)*|Android\s+\d+(?:\.\d+)*|iOS\s+\d+(?:\.\d+)*)\b/gi)) {
+    values.add(match[1]);
+  }
+  for (const match of text.matchAll(/\b(Chrome|Firefox|Safari)\s+\d+(?:\.\d+)*\b/gi)) {
+    values.add(match[0]);
+  }
+  for (const match of text.matchAll(/\b(?:app|web app|portal|crm|accounting portal)\s+version\s+[\w.-]+\b/gi)) {
+    values.add(match[0]);
+  }
+  return [...values].filter((value, _index, all) => !all.some((other) => other !== value && other.includes(value)));
 }
 
 function inferStepsFromProse(text: string): string[] {
@@ -611,7 +704,18 @@ function inferFrequencyFromProse(text: string): string {
   const once = text.match(/\bI tried it once\b/i);
   if (once) return "I tried it once.";
 
+  const attempts = text.match(/\b(?:occurred|happened|reproduced|failed)\s+[^.]*\b(?:once|twice|three times|four times|five times|\d+\s+times|out of \d+ attempts)[^.]*\./i);
+  if (attempts) return attempts[0].trim();
+
   return "";
+}
+
+function inferLogsFromProse(text: string): string[] {
+  const values: string[] = [];
+  for (const match of text.matchAll(/\b(?:console|log|logs|error message|error)\s+(?:shows?|says?|is|was|displayed|displayed:)?\s*["“][^"”]+["”]\.?/gi)) {
+    values.push(match[0].trim());
+  }
+  return values;
 }
 
 function inferAttachmentsFromProse(text: string): string[] {

@@ -165,6 +165,96 @@ I updated the delivery address and clicked Save. I expected the updated address 
 
 Only output the bug package. Use English only.`;
 
+const invoicePdfMaterial = `Title: Exported invoice PDF is blank
+
+Environment:
+macOS 15.1, Safari 18.1, accounting portal version 5.7.0.
+
+Preconditions:
+The user is signed in as an account administrator and invoice INV-2048 already exists.
+
+Steps:
+1. Open invoice INV-2048.
+2. Select Export.
+3. Choose PDF.
+4. Open the downloaded file.
+
+Expected result:
+The PDF should contain the invoice details and total.
+
+Actual result:
+A PDF is downloaded, but every page is blank.
+
+Frequency:
+Five out of five attempts.
+
+Error message:
+No error message was displayed.`;
+
+const markdownVariantMaterial = `**ACTUAL BEHAVIOR:** The exported report is empty.
+
+- **ENVIRONMENT:** Windows 11, Firefox 128, CRM version 3.2.0.
+- **REPRO STEPS:**
+  1. Open Reports.
+  2. Click Export.
+  3. Choose CSV.
+- **EXPECTED BEHAVIOR:**
+  The CSV should include the visible report rows.
+- **CONSOLE LOGS:** "ExportError: rows undefined"
+- **OCCURRENCES:** 2 times today.
+**SUMMARY:** CSV export returns an empty file`;
+
+const partialMaterial = `Bug: Settings page shows a blank panel.
+
+Actual behavior:
+The settings panel is blank after opening it.`;
+
+const missingEnvironmentMaterial = `Bug: Upload Photo closes the app
+
+Steps:
+1. Tap Upload Photo.
+
+Expected result:
+The photo selection screen should open.
+
+Actual result:
+The app returns to the home screen.`;
+
+const missingStepsMaterial = `Bug: Upload Photo closes the app
+
+Environment:
+iPhone 14 with iOS 18.2.
+
+Expected result:
+The photo selection screen should open.
+
+Actual result:
+The app returns to the home screen.`;
+
+const missingExpectedMaterial = `Bug: Upload Photo closes the app
+
+Environment:
+iPhone 14 with iOS 18.2.
+
+Steps:
+1. Tap Upload Photo.
+
+Actual result:
+The app returns to the home screen.`;
+
+const missingActualMaterial = `Bug: Upload Photo closes the app
+
+Environment:
+iPhone 14 with iOS 18.2.
+
+Steps:
+1. Tap Upload Photo.
+
+Expected result:
+The photo selection screen should open.`;
+
+const vagueMaterial = `Something broke here.`;
+
 const tools = ["extract_bug_facts", "check_repro_completeness", "build_bug_pack"] as const;
 const outputSchemas = new Map<string, any>();
 
@@ -396,6 +486,19 @@ await test("Gate 2.5 Case 2 check natural prose completeness facts", async () =>
   assert.ok(result.missing_fields.includes("logs_or_error_message"));
 });
 
+await test("Gate 2.5 Case 2 extract natural prose facts", async () => {
+  const result = await callTool("extract_bug_facts", { report_text: gate25Case2 });
+  assertMatchesOutputSchema("extract_bug_facts", result);
+  assert.equal(result.status, "success");
+  assert.deepEqual(result.facts.environment, ["iPhone 14 with iOS 18.2."]);
+  assert.deepEqual(result.facts.reproduction_steps, ["Tap Upload Photo."]);
+  assert.equal(result.facts.expected_result, "the photo selection screen to open.");
+  assert.equal(result.facts.actual_result, "the app immediately returned to the home screen.");
+  assert.equal(result.facts.frequency, "It happened twice today.");
+  assert.equal(result.facts.logs.length, 0);
+  assert.equal(JSON.stringify(result.facts).includes("Only output"), false);
+});
+
 await test("Gate 2.5 Case 3 build pack title attachment and gaps", async () => {
   const result = await callTool("build_bug_pack", { report_text: gate25Case3 });
   assertMatchesOutputSchema("build_bug_pack", result);
@@ -406,6 +509,26 @@ await test("Gate 2.5 Case 3 build pack title attachment and gaps", async () => {
   assert.ok(result.bug_pack.information_gaps.includes("logs_or_error_message"));
   assert.equal(JSON.stringify(result.bug_pack).includes("Only output"), false);
   assert.equal(JSON.stringify(result.bug_pack).includes("Turn the following information"), false);
+});
+
+await test("Gate 2.5 Case 3 extract invoice PDF labeled facts", async () => {
+  const result = await callTool("extract_bug_facts", { report_text: gate25Case3 });
+  assertMatchesOutputSchema("extract_bug_facts", result);
+  assert.equal(result.status, "success");
+  assert.equal(result.facts.summary, "Exported invoice PDF is blank");
+  assert.deepEqual(result.facts.environment, ["macOS 15.1, Safari 18.1, accounting portal version 5.7.0."]);
+  assert.deepEqual(result.facts.preconditions, ["The user is signed in as an account administrator and invoice INV-2048 already exists."]);
+  assert.deepEqual(result.facts.reproduction_steps, [
+    "Open invoice INV-2048.",
+    "Select Export.",
+    "Choose PDF.",
+    "Open the downloaded file.",
+  ]);
+  assert.equal(result.facts.expected_result, "The PDF should contain the invoice details and total.");
+  assert.equal(result.facts.actual_result, "A PDF is downloaded, but every page is blank.");
+  assert.equal(result.facts.frequency, "Five out of five attempts.");
+  assert.deepEqual(result.facts.logs, []);
+  assert.deepEqual(result.facts.attachments_mentioned, ["A screen recording is available."]);
 });
 
 await test("Gate 2.5 Case 4 combined extraction and completeness missing evidence", async () => {
@@ -442,6 +565,102 @@ await test("Gate 2.5 Case 5 build natural prose incomplete pack", async () => {
   assert.equal(JSON.stringify(result.bug_pack).includes("I do not know"), false);
   assert.equal(JSON.stringify(result.bug_pack).includes("did not capture"), false);
   assert.equal(JSON.stringify(result.bug_pack).includes("Only output"), false);
+});
+
+await test("Gate 2.5 Case 5 extract natural prose facts and gaps signals", async () => {
+  const result = await callTool("extract_bug_facts", { report_text: gate25Case5 });
+  assertMatchesOutputSchema("extract_bug_facts", result);
+  assert.equal(result.status, "success");
+  assert.deepEqual(result.facts.environment, ["Samsung Galaxy S24"]);
+  assert.deepEqual(result.facts.reproduction_steps, ["Open my profile.", "Change the street address.", "Tap Save."]);
+  assert.equal(result.facts.expected_result, "the new address to be saved.");
+  assert.equal(result.facts.actual_result, "the old address was still displayed.");
+  assert.equal(result.facts.frequency, "I tried it once.");
+  assert.deepEqual(result.facts.logs, []);
+  assert.deepEqual(result.facts.attachments_mentioned, []);
+  assert.equal(JSON.stringify(result.facts).includes("I do not know"), false);
+  assert.equal(JSON.stringify(result.facts).includes("did not capture"), false);
+});
+
+await test("extract_bug_facts handles label variants markdown order and inline values", async () => {
+  const result = await callTool("extract_bug_facts", { report_text: markdownVariantMaterial });
+  assertMatchesOutputSchema("extract_bug_facts", result);
+  assert.equal(result.status, "success");
+  assert.equal(result.facts.summary, "CSV export returns an empty file");
+  assert.deepEqual(result.facts.environment, ["Windows 11, Firefox 128, CRM version 3.2.0."]);
+  assert.deepEqual(result.facts.reproduction_steps, ["Open Reports.", "Click Export.", "Choose CSV."]);
+  assert.equal(result.facts.expected_result, "The CSV should include the visible report rows.");
+  assert.equal(result.facts.actual_result, "The exported report is empty.");
+  assert.deepEqual(result.facts.logs, [`"ExportError: rows undefined"`]);
+  assert.equal(result.facts.frequency, "2 times today.");
+});
+
+await test("extract_bug_facts partial input only preserves supplied facts", async () => {
+  const result = await callTool("extract_bug_facts", { report_text: partialMaterial });
+  assertMatchesOutputSchema("extract_bug_facts", result);
+  assert.equal(result.status, "success");
+  assert.equal(result.facts.summary, "Settings page shows a blank panel.");
+  assert.equal(result.facts.actual_result, "The settings panel is blank after opening it.");
+  assert.deepEqual(result.facts.environment, []);
+  assert.deepEqual(result.facts.reproduction_steps, []);
+  assert.equal(result.facts.expected_result, "");
+  assert.equal(result.facts.frequency, "");
+});
+
+await test("check_repro_completeness reports missing environment", async () => {
+  const result = await callTool("check_repro_completeness", { report_text: missingEnvironmentMaterial });
+  assertMatchesOutputSchema("check_repro_completeness", result);
+  assert.equal(result.status, "success");
+  assert.ok(result.missing_fields.includes("environment"));
+  assert.equal(new Map<string, any>(result.checks.map((check: any) => [check.field, check])).get("environment")?.state, "missing");
+});
+
+await test("check_repro_completeness reports missing reproduction steps", async () => {
+  const result = await callTool("check_repro_completeness", { report_text: missingStepsMaterial });
+  assertMatchesOutputSchema("check_repro_completeness", result);
+  assert.equal(result.status, "success");
+  assert.ok(result.missing_fields.includes("reproduction_steps"));
+  assert.equal(new Map<string, any>(result.checks.map((check: any) => [check.field, check])).get("reproduction_steps")?.state, "missing");
+});
+
+await test("check_repro_completeness reports missing expected result", async () => {
+  const result = await callTool("check_repro_completeness", { report_text: missingExpectedMaterial });
+  assertMatchesOutputSchema("check_repro_completeness", result);
+  assert.equal(result.status, "success");
+  assert.ok(result.missing_fields.includes("expected_result"));
+  assert.equal(new Map<string, any>(result.checks.map((check: any) => [check.field, check])).get("expected_result")?.state, "missing");
+});
+
+await test("check_repro_completeness reports missing actual result", async () => {
+  const result = await callTool("check_repro_completeness", { report_text: missingActualMaterial });
+  assertMatchesOutputSchema("check_repro_completeness", result);
+  assert.equal(result.status, "success");
+  assert.ok(result.missing_fields.includes("actual_result"));
+  assert.equal(new Map<string, any>(result.checks.map((check: any) => [check.field, check])).get("actual_result")?.state, "missing");
+});
+
+await test("check_repro_completeness vague input stays incomplete without fabrication", async () => {
+  const result = await callTool("check_repro_completeness", { report_text: vagueMaterial });
+  assertMatchesOutputSchema("check_repro_completeness", result);
+  assert.equal(result.status, "success");
+  assert.equal(result.overall_result, "incomplete");
+  assert.ok(result.missing_fields.includes("environment"));
+  assert.ok(result.missing_fields.includes("reproduction_steps"));
+  assert.ok(result.missing_fields.includes("expected_result"));
+  assert.ok(result.missing_fields.includes("actual_result"));
+});
+
+await test("build_bug_pack partial input preserves facts and lists gaps", async () => {
+  const result = await callTool("build_bug_pack", { report_text: partialMaterial });
+  assertMatchesOutputSchema("build_bug_pack", result);
+  assert.equal(result.status, "success");
+  assert.equal(result.bug_pack.title, "Settings page shows a blank panel.");
+  assert.equal(result.bug_pack.actual_result, "The settings panel is blank after opening it.");
+  assert.deepEqual(result.bug_pack.environment, []);
+  assert.deepEqual(result.bug_pack.reproduction_steps, []);
+  assert.ok(result.bug_pack.information_gaps.includes("environment"));
+  assert.ok(result.bug_pack.information_gaps.includes("reproduction_steps"));
+  assert.ok(result.bug_pack.information_gaps.includes("expected_result"));
 });
 
 await test("Paraphrase unlabeled address update derives faithful title", async () => {
